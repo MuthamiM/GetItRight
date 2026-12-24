@@ -1,0 +1,14 @@
+{
+  "name": "icapsq-cloudflare",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/worker.test.mjs",
+    "deploy": "bash scripts/deploy.sh",
+    "dry-run": "wrangler deploy --dry-run"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3"
+  }
+}

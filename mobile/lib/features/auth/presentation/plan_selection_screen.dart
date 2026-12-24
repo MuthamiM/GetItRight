@@ -72,6 +72,7 @@ class _PlanSelectionScreenState extends State<PlanSelectionScreen> {
 
   final TextEditingController _phoneController = TextEditingController();
   bool _phoneLinked = false;
+  bool _checkoutEnabled = false;
 
   @override
   void initState() {
@@ -95,6 +96,7 @@ class _PlanSelectionScreenState extends State<PlanSelectionScreen> {
   Future<void> _loadPlanCatalog() async {
     final catalog = await _apiClient.fetchPlanCatalog();
     if (!mounted || catalog == null) return;
+    _checkoutEnabled = catalog['checkoutEnabled'] == true;
     final plans = catalog['plans'];
     if (plans is! List) return;
     for (final item in plans.whereType<Map<String, dynamic>>()) {
@@ -167,25 +169,78 @@ class _PlanSelectionScreenState extends State<PlanSelectionScreen> {
         );
         return;
       }
-      final pricingUrl = Uri.https(
-        'icapsq.mftechnologies.org',
-        '/pricing.html',
-        {'plan': _selectedPlan},
-      );
-      var opened = false;
-      try {
-        opened = await launchUrl(
-          pricingUrl,
-          mode: LaunchMode.externalApplication,
+      if (_checkoutEnabled) {
+        final checkout = await _apiClient.startPlanCheckout(_selectedPlan);
+        final checkoutUrlStr = checkout['checkout_url']?.toString() ?? '';
+        if (checkout['success'] == true &&
+            checkout['provider'] == 'paystack' &&
+            checkoutUrlStr.startsWith('https://checkout.paystack.com')) {
+          final opened = await launchUrl(
+            Uri.parse(checkoutUrlStr),
+            mode: LaunchMode.externalApplication,
+          );
+          if (mounted) {
+            setState(() => _isSaving = false);
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(opened
+                    ? 'Complete payment in Paystack, then return to IcapsQ to refresh your plan.'
+                    : 'Open Paystack checkout in your browser to activate your plan.'),
+                duration: const Duration(seconds: 6),
+              ),
+            );
+          }
+          return;
+        }
+        final userEmail = widget.userData['email']?.toString().trim() ?? '';
+        final pricingUrl = Uri.https(
+          'icapsq.mftechnologies.org',
+          '/pricing.html',
+          {
+            'plan': _selectedPlan,
+            if (userEmail.isNotEmpty) 'email': userEmail,
+          },
         );
-      } catch (_) {}
+        var opened = false;
+        try {
+          opened = await launchUrl(
+            pricingUrl,
+            mode: LaunchMode.externalApplication,
+          );
+        } catch (_) {}
+        if (mounted) {
+          setState(() => _isSaving = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(opened
+                  ? 'Complete secure checkout in your browser. Your plan updates automatically once verified.'
+                  : 'Open icapsq.mftechnologies.org/pricing.html to complete secure checkout.'),
+              duration: const Duration(seconds: 6),
+            ),
+          );
+        }
+        return;
+      }
+
+      final userEmail = widget.userData['email']?.toString().trim() ?? '';
+      final phoneNote = _phoneController.text.trim();
+      final reqRes = await _apiClient.requestPlanUpgrade(
+        _selectedPlan,
+        email: userEmail,
+        note: phoneNote.isNotEmpty ? 'Mobile app · $phoneNote' : 'Mobile app upgrade request',
+      );
       if (mounted) {
         setState(() => _isSaving = false);
+        final ok = reqRes['success'] == true;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(opened
-                ? 'Sign in on the website, then open Profile & Plan to complete secure checkout. Your plan changes after payment is verified.'
-                : 'Open the IcapsQ website and use Profile & Plan for secure checkout.'),
+            content: Text(
+              ok
+                  ? (reqRes['message']?.toString() ??
+                      'Upgrade request sent! Check your email for activation.')
+                  : (reqRes['error']?.toString() ??
+                      'Could not send upgrade request. Check your connection.'),
+            ),
             duration: const Duration(seconds: 6),
           ),
         );
@@ -613,7 +668,9 @@ class _PlanSelectionScreenState extends State<PlanSelectionScreen> {
                               ? 'Continue with current plan'
                               : _selectedPlan == 'free'
                                   ? 'Plan downgrade unavailable'
-                                  : 'Secure upgrade options',
+                                  : (_checkoutEnabled
+                                      ? 'Continue to secure checkout'
+                                      : 'Request ${_selectedPlan == 'org' ? 'Organization' : 'Pro'} Upgrade'),
                           style: const TextStyle(
                             color: Color(0xFF2A2A2A),
                             fontSize: 16,

@@ -1,0 +1,67 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "icapsq-worker",
+	"main": "src/worker.mjs",
+	"compatibility_date": "2026-04-01",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	"assets": {
+		"directory": "../../web",
+		"binding": "ASSETS",
+		"run_worker_first": true
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "icapsq-db",
+			"database_id": "4ebcee4a-97b4-4010-afd0-db3720fa91d2"
+		}
+	],
+	"r2_buckets": [
+		{
+			"binding": "STORAGE",
+			"bucket_name": "icapsq-storage"
+		},
+		{
+			"bucket_name": "icapsq-storage",
+			"binding": "icapsq_storage",
+			"remote": true
+		}
+	],
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "LIVE_HUB",
+				"class_name": "LiveHub"
+			}
+		]
+	},
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": [
+				"LiveHub"
+			]
+		}
+	],
+	"routes": [
+		{
+			"pattern": "icapsq.mftechnologies.org/*",
+			"zone_name": "mftechnologies.org"
+		}
+	],
+	"vars": {
+		"ENVIRONMENT": "production",
+		"VERSION": "2.1.36",
+		"APP_PUBLIC_URL": "https://icapsq.mftechnologies.org",
+		"CORS_ORIGINS": "https://icapsq.mftechnologies.org,https://getitright.mftechnologies.org",
+		"PAYMENT_PROVIDER": "ipay",
+		"IPAY_LIVE": "1",
+		"RESEND_FROM_EMAIL": "info@mftechnologies.org",
+		"PASSWORD_RESET_URL": "https://icapsq.mftechnologies.org/auth/forgot-password.html"
+	},
+	"triggers": {
+		"crons": ["30 3 * * *"]
+	}
+}

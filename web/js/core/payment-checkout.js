@@ -1,6 +1,7 @@
 (() => {
   const IPAY_ACTION = 'https://payments.ipayafrica.com/v3/ke';
   const FLUTTERWAVE_HOST = 'checkout.flutterwave.com';
+  const PAYSTACK_HOST = 'checkout.paystack.com';
   const IPAY_FIELDS = new Set([
     'live', 'oid', 'inv', 'ttl', 'tel', 'eml', 'vid', 'curr',
     'p1', 'p2', 'p3', 'p4', 'cbk', 'cst', 'crl', 'hsh',
@@ -43,6 +44,15 @@
       if (data?.provider === 'flutterwave') {
         const checkout = new URL(data.checkout_url || '');
         if (checkout.protocol !== 'https:' || checkout.hostname !== FLUTTERWAVE_HOST) {
+          throw new Error('The payment provider returned an invalid checkout destination.');
+        }
+        window.location.assign(checkout.href);
+        return;
+      }
+
+      if (data?.provider === 'paystack') {
+        const checkout = new URL(data.checkout_url || '');
+        if (checkout.protocol !== 'https:' || checkout.hostname !== PAYSTACK_HOST) {
           throw new Error('The payment provider returned an invalid checkout destination.');
         }
         window.location.assign(checkout.href);

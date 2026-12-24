@@ -754,6 +754,69 @@ class ApiClient {
     return null;
   }
 
+  Future<Map<String, dynamic>> requestPlanUpgrade(
+    String plan, {
+    String? email,
+    String? note,
+  }) async {
+    var lastError = 'Could not send upgrade request. Check your connection.';
+    final body = <String, dynamic>{
+      'plan': plan.trim().toLowerCase(),
+      if (email != null && email.trim().isNotEmpty) 'email': email.trim(),
+      if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+    };
+    for (final url in _orderedBaseUrls) {
+      try {
+        final response = await http
+            .post(
+              Uri.parse('$url/payments/request-upgrade'),
+              headers: await _jsonHeaders(),
+              body: json.encode(body),
+            )
+            .timeout(const Duration(seconds: 8));
+        final decoded = json.decode(response.body);
+        if (response.statusCode == 200 && decoded is Map<String, dynamic>) {
+          _activeBaseUrl = url;
+          return {'success': true, ...decoded};
+        }
+        if (decoded is Map<String, dynamic>) {
+          lastError = decoded['detail']?.toString() ??
+              decoded['message']?.toString() ??
+              lastError;
+        }
+        if (response.statusCode < 500) break;
+      } catch (_) {}
+    }
+    return {'success': false, 'error': lastError};
+  }
+
+  Future<Map<String, dynamic>> startPlanCheckout(String plan) async {
+    var lastError = 'Could not start secure checkout right now.';
+    for (final url in _orderedBaseUrls) {
+      try {
+        final response = await http
+            .post(
+              Uri.parse('$url/payments/checkout'),
+              headers: await _jsonHeaders(),
+              body: json.encode({'plan': plan.trim().toLowerCase()}),
+            )
+            .timeout(const Duration(seconds: 8));
+        final decoded = json.decode(response.body);
+        if (response.statusCode == 200 && decoded is Map<String, dynamic>) {
+          _activeBaseUrl = url;
+          return {'success': true, ...decoded};
+        }
+        if (decoded is Map<String, dynamic>) {
+          lastError = decoded['detail']?.toString() ??
+              decoded['message']?.toString() ??
+              lastError;
+        }
+        if (response.statusCode < 500) break;
+      } catch (_) {}
+    }
+    return {'success': false, 'error': lastError};
+  }
+
   /// Request 6-digit OTP code sent to user email
   Future<Map<String, dynamic>> sendOTP(String email) async {
     final payload = {'email': email.trim()};
